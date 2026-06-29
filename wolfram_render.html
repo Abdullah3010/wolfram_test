@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wolfram|Alpha Full Results — Renderer</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --card: #ffffff; --ink: #1a1a1a; --muted: #6b7280;
+    --accent: #f96932; --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    line-height: 1.5;
+  }
+  header.top {
+    background: #fff; border-bottom: 1px solid var(--border);
+    padding: 18px 20px; position: sticky; top: 0; z-index: 5;
+  }
+  header.top h1 { margin: 0; font-size: 1.3rem; }
+  header.top .q { color: var(--muted); font-size: 0.95rem; margin-top: 2px; }
+  header.top .meta { color: var(--muted); font-size: 0.78rem; margin-top: 6px; }
+  main { max-width: 760px; margin: 18px auto; padding: 0 16px 60px; }
+  .pod {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 14px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .pod.primary { border-color: var(--accent); }
+  .pod-title {
+    font-weight: 700; font-size: 0.95rem; color: var(--accent);
+    margin: 0 0 10px; display: flex; align-items: center; gap: 8px;
+  }
+  .pod-title .badge {
+    background: var(--accent); color: #fff; font-size: 0.65rem;
+    padding: 1px 7px; border-radius: 999px; font-weight: 700;
+  }
+  .subpod { margin: 10px 0; }
+  .subpod-title { font-size: 0.82rem; font-weight: 600; color: #374151; margin-bottom: 6px; }
+  .subpod img { max-width: 100%; height: auto; display: block; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 0.8rem; }
+  .as-text {
+    white-space: pre-wrap; background: #f9fafb; border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px; margin-top: 6px; font-size: 0.85rem;
+    color: #111;
+  }
+  .states { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  /* state buttons are now clickable: they recompute the pod via the proxy */
+  button.state {
+    font: inherit; font-size: 0.74rem; color: #fff; background: var(--accent);
+    border: none; border-radius: 999px; padding: 4px 11px; cursor: pointer;
+  }
+  button.state:hover { filter: brightness(1.08); }
+  button.state:disabled { opacity: 0.5; cursor: progress; }
+  select.state {
+    font: inherit; font-size: 0.74rem; color: var(--ink); background: #fff;
+    border: 1px solid var(--accent); border-radius: 999px; padding: 3px 8px; cursor: pointer;
+  }
+  /* controls bar */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .controls input {
+    flex: 1 1 220px; min-width: 160px; font: inherit; padding: 7px 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  .controls button {
+    font: inherit; font-weight: 600; padding: 7px 14px; border: none; border-radius: 8px;
+    cursor: pointer; background: var(--accent); color: #fff;
+  }
+  .controls button.ghost { background: #fff; color: var(--ink); border: 1px solid var(--border); }
+  .status { font-size: 0.78rem; color: var(--muted); margin-top: 8px; min-height: 1em; }
+  .active-states { font-size: 0.74rem; color: var(--muted); }
+  .active-states code { background: #fff7f3; color: #9a3412; padding: 1px 6px; border-radius: 5px; }
+  .banner {
+    background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+    border-radius: 8px; padding: 8px 12px; font-size: 0.8rem; margin-top: 10px;
+  }
+  .banner code { background: #fef3c7; padding: 1px 5px; border-radius: 4px; }
+  main.busy { opacity: 0.55; pointer-events: none; }
+  .footer-block {
+    margin-top: 22px; padding-top: 14px; border-top: 1px dashed var(--border);
+    color: var(--muted); font-size: 0.82rem;
+  }
+  .footer-block a { color: #1a5fb4; }
+  .error { color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca;
+           padding: 14px; border-radius: 10px; }
+</style>
+</head>
+<body>
+  <header class="top">
+    <h1>Wolfram|Alpha — Full Results</h1>
+    <div class="q" id="query"></div>
+    <div class="meta" id="meta"></div>
+    <div class="controls">
+      <input id="inputBox" type="text" placeholder="query, e.g. pi or weather" />
+      <button id="runBtn">Run query</button>
+      <button id="resetBtn" class="ghost">Reset states</button>
+    </div>
+    <div class="active-states" id="activeStates"></div>
+    <div class="status" id="status"></div>
+    <div class="banner" id="banner">
+      Pod-state buttons are live — they recompute via a local proxy. Start it with
+      <code>python3 wolfram_proxy.py</code> and open
+      <code>http://localhost:8770/wolfram_render.html</code>.
+    </div>
+  </header>
+  <main id="out"></main>
+
+  <!-- The Full Results XML. Replace this block to render a different response. -->
+  <script type="application/xml" id="wa-xml"><?xml version="1.0" encoding="UTF-8"?>
+<queryresult success="true" error="false" numpods="13" datatypes="Anatomy,ICDTen" parsetiming="0.213" parsetimedout="false" id="HCMPexapqNQ=6:eJxTTMoPSmNkYGAoZgESHvk5KWnMIB4bkHDNK8ksqQxmBzId8xJL8nMrg1lBilITi0rSGGB6fDKLSwAAPA8B" kernelId="378" processId="1015182" version="2.6" inputstring="human heart" sbsallowed="true" parentId="eb9f9774-c9f1-4062-bce3-98b755c28d7e" requestId="eb9f9774-c9f1-4062-bce3-98b755c28d7e" timing="3.424" timedout="Data" timedoutpods="" recalculate="https://gateway.wolframalpha.com/calculate/recalc?id=Njo0YWE2ZWFjNi1iZWY4LTQ1MDktOWNjMi0wYmFkYWI5M2NjZDE=">
+    <pod title="Input interpretation" scanner="Identity" id="Input" position="1" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifh4k0z55t.gif" alt="heart (human)" title="heart (human)" width="102" height="22" type="Default" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+        <expressiontypes count="1">
+            <expressiontype name="Default"></expressiontype>
+        </expressiontypes>
+    </pod>
+    <pod title="Latin name" scanner="Data" id="LatinName:AnatomyData" position="2250" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifh97ko9c1.gif" alt="cor" title="cor" width="23" height="22" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+    </pod>
+    <pod title="Functional description" scanner="Data" id="FunctionalDescription:AnatomyData" position="2300" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifhbzi5s8a.gif" alt="carries blood to and from gas exchange surfaces of lungs, transports blood to and from rest of body, and secretes hormones to lower blood pressure" title="" width="548" height="39" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+    </pod>
+    <pod title="Hierarchy relationships" scanner="Data" id="HierarchyRelationships:AnatomyData" position="2350" error="false" numsubpods="1" primary="true">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifhmju0m5i.gif" alt="systemic groups | cardiovascular system / anatomical groups | organ, thoracic viscus, organ with cavitated organ parts / structural groups | mediastinum, intrathoracic part of chest, chest / regional parts | right atrium, left atrium, right ventricle, left ventricle" title="" width="548" height="249" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+    </pod>
+    <pod title="Regional location" scanner="Data" id="RegionalLocation:AnatomyData" position="2404" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifhw00vl4t.gif" alt="Regional location" title="" width="222" height="222" type="2DMathPlot_1" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="false" contenttype="image/gif"></img>
+        </subpod>
+        <states count="2">
+            <state name="Natural color" input="RegionalLocation:AnatomyData__Natural color"></state>
+            <statelist count="6" value="Front" delimiters="">
+                <state name="Front" input="RegionalLocation:AnatomyData__Front"></state>
+                <state name="Left" input="RegionalLocation:AnatomyData__Left"></state>
+                <state name="Back" input="RegionalLocation:AnatomyData__Back"></state>
+                <state name="Right" input="RegionalLocation:AnatomyData__Right"></state>
+                <state name="Top" input="RegionalLocation:AnatomyData__Top"></state>
+                <state name="Bottom" input="RegionalLocation:AnatomyData__Bottom"></state>
+            </statelist>
+        </states>
+    </pod>
+    <pod title="Body location" scanner="Data" id="BodyLocation:AnatomyData" position="2405" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifhx6mbo6m.gif" alt="Body location" title="" width="111" height="310" type="2DMathPlot_1" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="false" contenttype="image/gif"></img>
+        </subpod>
+    </pod>
+    <pod title="Typical number in the human body" scanner="Data" id="TypicalNumber:AnatomyData" position="2420" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifhz2xjlmv.gif" alt="1" title="1" width="11" height="22" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+    </pod>
+    <pod title="Typical physical characteristics" scanner="Data" id="PhysicalCharacteristics:AnatomyData" position="2450" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifiax3s840.gif" alt="shape | cone / mass | (250 to 310) g / volume | (260 to 340) mL / length | 12 cm / width | (7.9 to 9.1) cm / depth | 6 cm / density | 1.1 g/cm^3 / weight percentage of total body | 0.5%" title="" width="369" height="280" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+        <states count="2">
+            <state name="Show non-metric" input="PhysicalCharacteristics:AnatomyData__Show non-metric"></state>
+            <statelist count="3" value="Average of all" delimiters="">
+                <state name="Average of all" input="PhysicalCharacteristics:AnatomyData__Average of all"></state>
+                <state name="Male" input="PhysicalCharacteristics:AnatomyData__Male"></state>
+                <state name="Female" input="PhysicalCharacteristics:AnatomyData__Female"></state>
+            </statelist>
+        </states>
+    </pod>
+    <pod title="Constitutional parts" scanner="Data" id="ConstitutionalParts:AnatomyData" position="2500" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifihx4lvnb.gif" alt="aortic valve | cardiac valve | mitral valve | papillary muscle | pulmonary valve | ... (total: 28)" title="" width="548" height="57" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+        <states count="2">
+            <state name="More" input="ConstitutionalParts:AnatomyData__More"></state>
+            <state name="Show details" input="ConstitutionalParts:AnatomyData__Show details"></state>
+        </states>
+    </pod>
+    <pod title="Connections" scanner="Data" id="Connections:AnatomyData" position="2550" error="false" numsubpods="3">
+        <subpod title="Circulatory system">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifiv37jzlb.gif" alt="arterial supply | left/right coronary arteries and branches / venous drainage | great, middle, small, anterior cardiac veins ... (total: 7)" title="" width="548" height="166" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+        <subpod title="Lymphatic system">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifiwvd8b5e.gif" alt="lymphatic drainage | tracheobronchial and brachiocephalic lymphatic chains" title="" width="548" height="147" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+        <subpod title="Nervous system">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifiyrdyf3p.gif" alt="nerve supply | superficial/deep cardiac nerve plexus, atrial plexus, right/left coronary nerve plexus" title="" width="548" height="75" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+        <states count="1">
+            <state name="More" input="Connections:AnatomyData__More"></state>
+        </states>
+    </pod>
+    <pod title="Spatial characteristics" scanner="Data" id="SpatialCharacteristics:AnatomyData" position="2600" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifj6wox4o6.gif" alt="nearby structures | diaphragm, esophagus, bronchi, lungs (total: 6) / attached structure | pericardium / external structure | pericardial sac proper" title="" width="548" height="141" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+        <states count="1">
+            <state name="Show details" input="SpatialCharacteristics:AnatomyData__Show details"></state>
+        </states>
+    </pod>
+    <pod title="Associated disease codes" scanner="Data" id="AssociatedDiseaseCodes:AnatomyData" position="2700" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifjesni472.gif" alt="ICD-9 | 086.0, 164.1, 212.7, 391.0, 391.1 ... (total: 47) / ICD-10 | B33.22, B33.23, C38.0, C45.2, D15.1 ... (total: 54)" title="" width="500" height="71" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+        <states count="1">
+            <state name="More" input="AssociatedDiseaseCodes:AnatomyData__More"></state>
+        </states>
+    </pod>
+    <pod title="UMLS concept ID" scanner="Data" id="Identifier:AnatomyData" position="2750" error="false" numsubpods="1">
+        <subpod title="">
+            <img src="https://public6.wolframalpha.com/files/GIF_ifjh83ncfb.gif" alt="C0018787" title="C0018787" width="70" height="22" type="Grid" themes="1,2,3,4,5,6,7,8,9,10,11,12" colorinvertable="true" contenttype="image/gif"></img>
+        </subpod>
+    </pod>
+    <assumptions count="1">
+        <assumption type="MultiClash" word="" template="Assuming heart is a human anatomical structure. Use as a species specification instead." count="2">
+            <value name="Anatomy" word="the input" desc="a human anatomical structure" input="anatomy"></value>
+            <value name="Species" word="human" desc="a species specification" input="species"></value>
+        </assumption>
+    </assumptions>
+    <sources count="2">
+        <source url="https://www6b3.wolframalpha.com/sources/AnatomyDataSourceInformationNotes.html" text="Anatomy data"></source>
+        <source url="https://www6b3.wolframalpha.com/sources/ICDTenDataSourceInformationNotes.html" text="ICD ten data"></source>
+    </sources>
+</queryresult>
+  </script>
+
+<script>
+(() => {
+  'use strict';
+  const API_BASE = 'wa'; // wolfram_proxy.py forwards this to the API + injects the AppID
+  const out = document.getElementById('out');
+  const statusEl = document.getElementById('status');
+  const activeEl = document.getElementById('activeStates');
+  const inputBox = document.getElementById('inputBox');
+
+  let currentInput = '';  // the query string (e.g. "human heart")
+  let podstates = [];      // accumulated podstate inputs = chain of button clicks
+
+  const setStatus = (m) => { statusEl.textContent = m || ''; };
+  const setBusy = (b) => out.classList.toggle('busy', b);
+
+  // ---- normalize a <states>/JSON states list into a common shape ----
+  // → [{type:'button',name,input} | {type:'list',value,options:[{name,input}]}]
+  function statesFromXml(parent) {
+    const c = parent.querySelector(':scope > states');
+    if (!c) return [];
+    const items = [];
+    [...c.children].forEach((ch) => {
+      if (ch.tagName === 'statelist') {
+        items.push({ type: 'list', value: ch.getAttribute('value'),
+          options: [...ch.querySelectorAll(':scope > state')].map((s) => ({
+            name: s.getAttribute('name'), input: s.getAttribute('input') })) });
+      } else if (ch.tagName === 'state') {
+        items.push({ type: 'button', name: ch.getAttribute('name'), input: ch.getAttribute('input') });
+      }
+    });
+    return items;
+  }
+  function statesFromJson(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.map((it) => it.states
+      ? { type: 'list', value: it.value, options: it.states.map((s) => ({ name: s.name, input: s.input })) }
+      : { type: 'button', name: it.name, input: it.input });
+  }
+
+  // ---- normalize either source (initial XML / live JSON) into pod objects ----
+  function podsFromXml(doc) {
+    const qr = doc.querySelector('queryresult');
+    currentInput = qr.getAttribute('inputstring') || '';
+    setHeader(currentInput, qr.getAttribute('numpods'), qr.getAttribute('datatypes'));
+    return [...qr.querySelectorAll(':scope > pod')].map((pod) => ({
+      title: pod.getAttribute('title'), primary: pod.getAttribute('primary') === 'true',
+      states: statesFromXml(pod),
+      subpods: [...pod.querySelectorAll(':scope > subpod')].map((sp) => {
+        const img = sp.querySelector(':scope > img');
+        const pt = sp.querySelector(':scope > plaintext');
+        return { title: sp.getAttribute('title'),
+          img: img ? img.getAttribute('src') : null,
+          text: pt ? pt.textContent.trim() : (img ? img.getAttribute('alt') : ''),
+          states: statesFromXml(sp) };
+      }),
+    }));
+  }
+  function podsFromJson(qr) {
+    setHeader(currentInput, qr.numpods, qr.datatypes);
+    return (qr.pods || []).map((pod) => ({
+      title: pod.title, primary: pod.primary === true,
+      states: statesFromJson(pod.states),
+      subpods: (pod.subpods || []).map((sp) => ({
+        title: sp.title, img: sp.img ? sp.img.src : null,
+        text: sp.plaintext || '', states: statesFromJson(sp.states) })),
+    }));
+  }
+
+  function setHeader(q, n, dt) {
+    document.getElementById('query').textContent = q ? '“' + q + '”' : '';
+    document.getElementById('meta').textContent =
+      (n != null ? n + ' pods' : '') + (dt ? ' · datatypes: ' + dt : '');
+    if (inputBox && q && !inputBox.value) inputBox.value = q;
+  }
+
+  // ---- render ----
+  function render(pods) {
+    out.innerHTML = '';
+    pods.forEach((pod) => {
+      const card = document.createElement('section');
+      card.className = 'pod' + (pod.primary ? ' primary' : '');
+      const h = document.createElement('div');
+      h.className = 'pod-title'; h.textContent = pod.title || '';
+      if (pod.primary) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'PRIMARY'; h.appendChild(b); }
+      card.appendChild(h);
+
+      pod.subpods.forEach((sp) => {
+        const block = document.createElement('div');
+        block.className = 'subpod';
+        if (sp.title) { const t = document.createElement('div'); t.className = 'subpod-title'; t.textContent = sp.title; block.appendChild(t); }
+        if (sp.img) {
+          const img = document.createElement('img');
+          img.src = sp.img; img.alt = sp.text || ''; img.loading = 'lazy';
+          block.appendChild(img);
+        } else if (sp.text) {
+          const pre = document.createElement('div'); pre.className = 'as-text'; pre.textContent = sp.text; block.appendChild(pre);
+        }
+        if (sp.img && sp.text && sp.text.trim().length > 3) {
+          const det = document.createElement('details');
+          const sum = document.createElement('summary'); sum.textContent = 'Show as text';
+          const pre = document.createElement('div'); pre.className = 'as-text'; pre.textContent = sp.text;
+          det.appendChild(sum); det.appendChild(pre); block.appendChild(det);
+        }
+        const sst = renderStates(sp.states); // subpod-level states
+        if (sst) block.appendChild(sst);
+        card.appendChild(block);
+      });
+
+      const pst = renderStates(pod.states); // pod-level states
+      if (pst) card.appendChild(pst);
+      out.appendChild(card);
+    });
+  }
+
+  // Build clickable state controls. Buttons recompute; statelists are dropdowns.
+  function renderStates(states) {
+    if (!states || !states.length) return null;
+    const wrap = document.createElement('div');
+    wrap.className = 'states';
+    states.forEach((s) => {
+      if (s.type === 'list') {
+        const sel = document.createElement('select');
+        sel.className = 'state';
+        s.options.forEach((o) => {
+          const op = document.createElement('option');
+          op.value = o.input; op.textContent = o.name;
+          if (o.name === s.value) op.selected = true;
+          sel.appendChild(op);
+        });
+        sel.addEventListener('change', () => applyState(sel.value));
+        wrap.appendChild(sel);
+      } else {
+        const btn = document.createElement('button');
+        btn.className = 'state'; btn.textContent = s.name;
+        btn.addEventListener('click', () => applyState(s.input));
+        wrap.appendChild(btn);
+      }
+    });
+    return wrap;
+  }
+
+  // ---- live recompute through the proxy (chains podstates like real clicks) ----
+  function applyState(input) { podstates.push(input); recompute(); }
+
+  function renderActive() {
+    activeEl.innerHTML = podstates.length
+      ? 'Active state changes: ' + podstates.map((p) => '<code>' + p.replace(/</g, '&lt;') + '</code>').join(' → ')
+      : '';
+  }
+
+  async function recompute() {
+    renderActive();
+    setBusy(true); setStatus('updating…');
+    const params = new URLSearchParams();
+    params.set('input', currentInput);
+    params.set('format', 'plaintext,image');
+    podstates.forEach((ps) => params.append('podstate', ps));
+    try {
+      const res = await fetch(API_BASE + '?' + params.toString());
+      const json = await res.json();
+      const qr = json.queryresult;
+      if (!qr || qr.success !== true) {
+        setStatus('Wolfram returned no result' + (json.error ? ' (' + json.error + ')' : ''));
+        return;
+      }
+      render(podsFromJson(qr));
+      setStatus('Updated · ' + podstates.length + ' state change(s) applied');
+    } catch (e) {
+      setStatus('Request failed: ' + e + ' — is wolfram_proxy.py running?');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function runQuery() {
+    const v = inputBox.value.trim();
+    if (!v) return;
+    currentInput = v; podstates = []; renderActive(); recompute();
+  }
+  function resetStates() { podstates = []; renderActive(); recompute(); }
+
+  // ---- boot ----
+  document.getElementById('runBtn').addEventListener('click', runQuery);
+  document.getElementById('resetBtn').addEventListener('click', resetStates);
+  inputBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') runQuery(); });
+
+  // Initial paint from the embedded XML — works offline; clicking a state then
+  // recomputes live (needs wolfram_proxy.py running).
+  const raw = document.getElementById('wa-xml').textContent;
+  const doc = new DOMParser().parseFromString(raw, 'application/xml');
+  if (doc.querySelector('parsererror')) {
+    out.innerHTML = '<div class="error">Could not parse the embedded XML.</div>';
+  } else {
+    render(podsFromXml(doc));
+    renderFooter(doc.querySelector('queryresult'));
+  }
+
+  function renderFooter(qr) {
+    const foot = document.createElement('div');
+    foot.className = 'footer-block';
+    const asmp = qr.querySelector('assumption');
+    if (asmp && asmp.getAttribute('template')) {
+      const p = document.createElement('p'); p.textContent = '⚙ ' + asmp.getAttribute('template'); foot.appendChild(p);
+    }
+    const sources = qr.querySelectorAll('source');
+    if (sources.length) {
+      const p = document.createElement('p'); p.textContent = 'Sources: ';
+      sources.forEach((s, i) => {
+        const a = document.createElement('a');
+        a.href = s.getAttribute('url'); a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = s.getAttribute('text'); p.appendChild(a);
+        if (i < sources.length - 1) p.appendChild(document.createTextNode(' · '));
+      });
+      foot.appendChild(p);
+    }
+    out.appendChild(foot);
+  }
+})();
+</script>
+</body>
+</html>

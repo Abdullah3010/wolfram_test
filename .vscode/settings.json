@@ -1,0 +1,12 @@
+{
+  // Flutter is managed by FVM and is NOT on PATH. Point the Dart/Flutter
+  // extension at the FVM-pinned SDK so Run/Debug works from VS Code.
+  "dart.flutterSdkPath": ".fvm/flutter_sdk",
+  // Hide the FVM SDK copy from the file explorer / search.
+  "search.exclude": {
+    "**/.fvm": true
+  },
+  "files.watcherExclude": {
+    "**/.fvm": true
+  }
+}

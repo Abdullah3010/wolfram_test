@@ -1,0 +1,610 @@
+{
+  "info": {
+    "name": "Wolfram|Alpha — All APIs",
+    "_postman_id": "wa-allapis-2026-06",
+    "description": "Complete, import-ready Postman collection covering all 8 public Wolfram|Alpha APIs:\n\n1. Full Results API (v2/query)\n2. LLM API (v1/llm-api)\n3. Simple API (v1/simple)\n4. Short Answers API (v1/result)\n5. Spoken Results API (v1/spoken)\n6. Fast Query Recognizer API (queryrecognizer/query.jsp)\n7. Summary Box API (summaryboxes/v1/query)\n8. Instant Calculators API (v2/query + formula assumptions)\n\nSETUP\n-----\nSet the collection variable `appid` to your own AppID (get one at https://developer.wolframalpha.com). The default value `DEMO` works for some sample queries only. Every request reads {{appid}} and {{baseUrl}} from collection variables.\n\nNOTES\n-----\n- All inputs must be URL-encoded; Postman handles this automatically for query params.\n- The LLM API also accepts the AppID via an `Authorization: Bearer <AppID>` header (see the dedicated request).\n- Spoken/Short/Simple/LLM use the `i` (or `input`) parameter; Full Results uses `input`.\n- HTTP base hosts vary (`api.wolframalpha.com` vs `www.wolframalpha.com`) — already set per-request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "appid", "value": "DEMO", "type": "string" },
+    { "key": "baseApi", "value": "https://api.wolframalpha.com", "type": "string" },
+    { "key": "baseWww", "value": "https://www.wolframalpha.com", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1 — Full Results API",
+      "description": "Base: https://api.wolframalpha.com/v2/query\nReturns full computed results as XML (default) or JSON, broken into pods/subpods. The most powerful and flexible API: supports pod selection, assumptions, pod states, formatting controls, location, timeouts, and async. Required params: appid, input.",
+      "item": [
+        {
+          "name": "Basic query (XML)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=population of France",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}", "description": "REQUIRED. Your AppID." },
+                { "key": "input", "value": "population of France", "description": "REQUIRED. Free-form query string (URL-encoded)." }
+              ]
+            },
+            "description": "Minimal query. Returns an XML <queryresult> with all default pods."
+          }
+        },
+        {
+          "name": "Query as JSON",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=tides seattle&output=json",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "tides seattle" },
+                { "key": "output", "value": "json", "description": "xml (default) | json. Web wrapper format only; pod content is identical." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Select single pod by ID (includepodid)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=population france&includepodid=Result&format=plaintext",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "population france" },
+                { "key": "includepodid", "value": "Result", "description": "Return only pods with this exact id. Repeat param for multiple. Most stable selector." },
+                { "key": "format", "value": "plaintext", "description": "image,imagemap,plaintext,minput,moutput,cell,mathml,sound,wav (comma-separated)." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Pod selection — exclude / title / index / scanner",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=weather chicago&excludepodid=InstantaneousWeather:WeatherData&podtitle=Latest recorded weather*&podindex=1,2&scanner=Data",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "weather chicago" },
+                { "key": "excludepodid", "value": "InstantaneousWeather:WeatherData", "description": "Exclude this pod id. Repeat for multiple. Cannot mix with includepodid." },
+                { "key": "podtitle", "value": "Latest recorded weather*", "description": "Match pods by title. '*' wildcard allowed. Repeat for multiple." },
+                { "key": "podindex", "value": "1,2", "description": "Comma-separated 1-based pod indices. Unstable across time." },
+                { "key": "scanner", "value": "Data", "description": "Only pods from this scanner. Repeat or comma-separate for multiple." }
+              ]
+            },
+            "description": "Demonstrates all four pod-selection mechanisms together. In practice use one approach at a time."
+          }
+        },
+        {
+          "name": "All format types",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=pi&format=image,imagemap,plaintext,minput,moutput,cell,mathml,sound,wav",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "pi" },
+                { "key": "format", "value": "image,imagemap,plaintext,minput,moutput,cell,mathml,sound,wav", "description": "Request every available output representation. Not all pods support all formats." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Location — semantic / latlong / ip",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=weather&location=Cairo, Egypt&latlong=30.04,31.23&ip=192.168.1.1",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "weather" },
+                { "key": "location", "value": "Cairo, Egypt", "description": "Semantic location string. Highest precedence." },
+                { "key": "latlong", "value": "30.04,31.23", "description": "lat,long. Negative = S/W. Used as fallback after location." },
+                { "key": "ip", "value": "192.168.1.1", "description": "Caller IP for geolocation. Lowest precedence. Order: location > latlong > ip." }
+              ]
+            },
+            "description": "Only one location is ultimately used; extras act as backups."
+          }
+        },
+        {
+          "name": "Size — width / maxwidth / plotwidth / mag",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=pi&width=400&maxwidth=600&plotwidth=300&mag=2.0",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "pi" },
+                { "key": "width", "value": "400", "description": "Hard width limit (px) for text/tables. Default 500." },
+                { "key": "maxwidth", "value": "600", "description": "Reflow ceiling: if width looks ugly, allow up to this." },
+                { "key": "plotwidth", "value": "300", "description": "Width (px) for plots/graphics. Default 200. Experimental." },
+                { "key": "mag", "value": "2.0", "description": "Magnification factor. Default 1.0. Doesn't change pixel width." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Timeouts & async",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=france&scantimeout=3.0&podtimeout=4.0&formattimeout=8.0&parsetimeout=5.0&totaltimeout=20.0&async=true",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "france" },
+                { "key": "scantimeout", "value": "3.0", "description": "Scan-stage seconds. Default 3.0. Limits breadth of subtopics." },
+                { "key": "podtimeout", "value": "4.0", "description": "Format seconds per single pod. Default 4.0." },
+                { "key": "formattimeout", "value": "8.0", "description": "Format seconds for all pods. Default 8.0." },
+                { "key": "parsetimeout", "value": "5.0", "description": "Parse-stage seconds. Default 5.0." },
+                { "key": "totaltimeout", "value": "20.0", "description": "Total query seconds. Default 20.0." },
+                { "key": "async", "value": "true", "description": "true|false|<seconds>. Return partial pods early." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Assumptions (Clash example: pi as movie)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=pi&assumption=*C.pi-_*Movie-",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "pi" },
+                { "key": "assumption", "value": "*C.pi-_*Movie-", "description": "Token taken verbatim from a <value input=...> in a prior result. Repeat for multiple assumptions." }
+              ]
+            },
+            "description": "Assumption tokens come from the <assumptions> block of a previous query (Clash, Unit, DateOrder, Function, FormulaSelect, etc.)."
+          }
+        },
+        {
+          "name": "Pod state (More digits)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=pi&podstate=2@DecimalApproximation__More digits",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "pi" },
+                { "key": "podstate", "value": "2@DecimalApproximation__More digits", "description": "Invoke a pod state from a <state input=...>. Use n@ prefix to repeat the same state n times. Repeat param to chain different states." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Misc — reinterpret / translation / ignorecase / units / sig",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v2/query?appid={{appid}}&input=weather&reinterpret=true&translation=true&ignorecase=true&units=metric",
+              "host": ["{{baseApi}}"],
+              "path": ["v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "weather" },
+                { "key": "reinterpret", "value": "true", "description": "Allow auto-reinterpretation of unintelligible queries. Default false." },
+                { "key": "translation", "value": "true", "description": "Allow translating simple non-English queries to English. Default false." },
+                { "key": "ignorecase", "value": "true", "description": "Ignore case. Default false." },
+                { "key": "units", "value": "metric", "description": "metric | nonmetric (US customary)." }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — LLM API",
+      "description": "Base: https://api.wolframalpha.com/v1/llm-api\nLLM-optimized plain-text output built on the Full Results API. Returns an easily-ingestible computed response plus a link to the website. Required: appid, input. Accepts most Full Results params plus maxchars. Also supports AppID via Bearer token.",
+      "item": [
+        {
+          "name": "Basic LLM query",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v1/llm-api?appid={{appid}}&input=10 densest elemental metals",
+              "host": ["{{baseApi}}"],
+              "path": ["v1", "llm-api"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}", "description": "REQUIRED." },
+                { "key": "input", "value": "10 densest elemental metals", "description": "REQUIRED. URL-encoded query." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "With maxchars limit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v1/llm-api?appid={{appid}}&input=10 densest elemental metals&maxchars=500",
+              "host": ["{{baseApi}}"],
+              "path": ["v1", "llm-api"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "10 densest elemental metals" },
+                { "key": "maxchars", "value": "500", "description": "Max characters in response. Default 6800." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "AppID via Bearer token (no appid param)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{appid}}", "description": "Alternative to the appid query param." }
+            ],
+            "url": {
+              "raw": "{{baseApi}}/v1/llm-api?input=speed of light",
+              "host": ["{{baseApi}}"],
+              "path": ["v1", "llm-api"],
+              "query": [
+                { "key": "input", "value": "speed of light" }
+              ]
+            },
+            "description": "Pass the AppID in the Authorization header instead of the URL."
+          }
+        },
+        {
+          "name": "With Full Results passthrough params",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v1/llm-api?appid={{appid}}&input=weather&units=metric&location=Cairo, Egypt&assumption=*C.pi-_*Movie-&maxchars=2000",
+              "host": ["{{baseApi}}"],
+              "path": ["v1", "llm-api"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "weather" },
+                { "key": "units", "value": "metric", "description": "Passthrough from Full Results." },
+                { "key": "location", "value": "Cairo, Egypt", "description": "Passthrough. Also: ip, latlong, timezone, countrycode, languagecode." },
+                { "key": "assumption", "value": "*C.pi-_*Movie-", "description": "Passthrough assumption token." },
+                { "key": "maxchars", "value": "2000" }
+              ]
+            },
+            "description": "Also accepts: assumption, ip, latlong, timezone, location, scantimeout, units, currency, countrycode, languagecode, width, maxwidth, plotwidth, mag, formattimeout, parsetimeout, totaltimeout, id."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — Simple API",
+      "description": "Base: https://api.wolframalpha.com/v1/simple\nReturns a single static image of the full Wolfram|Alpha result page. No disambiguation/drilldown/async. Required: appid, i. Postman will show the image in the response preview.",
+      "item": [
+        {
+          "name": "Basic image query",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v1/simple?appid={{appid}}&i=What airplanes are flying overhead?",
+              "host": ["{{baseApi}}"],
+              "path": ["v1", "simple"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}", "description": "REQUIRED." },
+                { "key": "i", "value": "What airplanes are flying overhead?", "description": "REQUIRED. URL-encoded query (note: param is 'i', not 'input')." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "All visual options",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v1/simple?appid={{appid}}&i=What is the high temperature today?&layout=labelbar&background=193555&foreground=white&fontsize=16&width=400&units=metric&timeout=5",
+              "host": ["{{baseApi}}"],
+              "path": ["v1", "simple"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "i", "value": "What is the high temperature today?" },
+                { "key": "layout", "value": "labelbar", "description": "divider (default) | labelbar." },
+                { "key": "background", "value": "193555", "description": "HTML name, hex RGB, decimal RGB (with optional alpha), or transparent/clear. Default white." },
+                { "key": "foreground", "value": "white", "description": "black (default) | white." },
+                { "key": "fontsize", "value": "16", "description": "Point size of text. Default 14." },
+                { "key": "width", "value": "400", "description": "Output image width in px. Default 500." },
+                { "key": "units", "value": "metric", "description": "metric | imperial." },
+                { "key": "timeout", "value": "5", "description": "Max processing seconds. Default 5." }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 — Short Answers API",
+      "description": "Base: https://api.wolframalpha.com/v1/result\nReturns a single short plain-text answer (from the Result pod). May 501 if no sufficiently short result exists. Required: appid, i.",
+      "item": [
+        {
+          "name": "Basic short answer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v1/result?appid={{appid}}&i=How far is Los Angeles from New York?",
+              "host": ["{{baseApi}}"],
+              "path": ["v1", "result"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}", "description": "REQUIRED." },
+                { "key": "i", "value": "How far is Los Angeles from New York?", "description": "REQUIRED. URL-encoded query." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "With units & timeout",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v1/result?appid={{appid}}&i=How far is Los Angeles from New York?&units=metric&timeout=5",
+              "host": ["{{baseApi}}"],
+              "path": ["v1", "result"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "i", "value": "How far is Los Angeles from New York?" },
+                { "key": "units", "value": "metric", "description": "metric | imperial." },
+                { "key": "timeout", "value": "5", "description": "Max processing seconds. Default 5." }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 — Spoken Results API",
+      "description": "Base: https://api.wolframalpha.com/v1/spoken\nReturns a single full-sentence, conversational text result intended for text-to-speech. May 501 if none is found. Required: appid, i.",
+      "item": [
+        {
+          "name": "Basic spoken result",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v1/spoken?appid={{appid}}&i=How far is Los Angeles from New York?",
+              "host": ["{{baseApi}}"],
+              "path": ["v1", "spoken"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}", "description": "REQUIRED." },
+                { "key": "i", "value": "How far is Los Angeles from New York?", "description": "REQUIRED. URL-encoded query." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "With units & timeout",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseApi}}/v1/spoken?appid={{appid}}&i=How far is Los Angeles from New York?&units=metric&timeout=5",
+              "host": ["{{baseApi}}"],
+              "path": ["v1", "spoken"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "i", "value": "How far is Los Angeles from New York?" },
+                { "key": "units", "value": "metric", "description": "metric | imperial." },
+                { "key": "timeout", "value": "5", "description": "Max processing seconds. Default 5." }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 — Fast Query Recognizer API",
+      "description": "Base: https://www.wolframalpha.com/queryrecognizer/query.jsp\nClassifies whether a query will be accepted and from what domain, plus a summarybox path when available. Required: appid, mode, i. Note host is www, not api.",
+      "item": [
+        {
+          "name": "Default mode (XML)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseWww}}/queryrecognizer/query.jsp?appid={{appid}}&mode=Default&i=France",
+              "host": ["{{baseWww}}"],
+              "path": ["queryrecognizer", "query.jsp"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}", "description": "REQUIRED." },
+                { "key": "mode", "value": "Default", "description": "REQUIRED. Default | Voice. Voice is less restrictive, tuned for spoken input." },
+                { "key": "i", "value": "France", "description": "REQUIRED. URL-encoded query." }
+              ]
+            },
+            "description": "Returns accepted, timing, domain, resultsignificancescore (0-100), and summarybox path."
+          }
+        },
+        {
+          "name": "Voice mode + JSON output",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseWww}}/queryrecognizer/query.jsp?appid={{appid}}&mode=Voice&i=how far is the moon&output=json",
+              "host": ["{{baseWww}}"],
+              "path": ["queryrecognizer", "query.jsp"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "mode", "value": "Voice", "description": "Voice mode for spoken-input recognition." },
+                { "key": "i", "value": "how far is the moon" },
+                { "key": "output", "value": "json", "description": "xml (default) | json." }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 — Summary Box API",
+      "description": "Two-step flow:\nStep 1 — Fast Query Recognizer returns a <summarybox path=...>.\nStep 2 — Summary Box API at https://www.wolframalpha.com/summaryboxes/v1/query returns XHTML for that path. Required for step 2: appid, path. Requires account permission (Error 13 otherwise).",
+      "item": [
+        {
+          "name": "Step 1 — Get summarybox path (Recognizer)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseWww}}/queryrecognizer/query.jsp?appid={{appid}}&mode=Default&i=Norway",
+              "host": ["{{baseWww}}"],
+              "path": ["queryrecognizer", "query.jsp"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "mode", "value": "Default" },
+                { "key": "i", "value": "Norway", "description": "Entity to summarize. Returns e.g. path='countries/e/l5/vw/el'." }
+              ]
+            },
+            "description": "Copy the returned path into the next request's `path` param."
+          }
+        },
+        {
+          "name": "Step 2 — Fetch summary box by path",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseWww}}/summaryboxes/v1/query?appid={{appid}}&path=countries/e/l5/vw/el",
+              "host": ["{{baseWww}}"],
+              "path": ["summaryboxes", "v1", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}", "description": "REQUIRED." },
+                { "key": "path", "value": "countries/e/l5/vw/el", "description": "REQUIRED. Path string from the Recognizer's <summarybox path=...>. Paths can change; re-fetch via step 1." }
+              ]
+            },
+            "description": "Returns a structured XHTML summary box (classes: wasb, wasb-title, wasb-prop, wasb-propval, etc.) ready for CSS styling."
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 — Instant Calculators API",
+      "description": "Two-step flow over the Full Results API using formula assumptions:\nStep 1 — Fast Query Recognizer returns a <formula>/<variable>/<value> tree for a recognized formula.\nStep 2 — Build a Full Results (v2/query) call using FormulaSelect/FP/F/FormulaSolve/FormulaVariableInclude assumptions. Note host is www in the docs' examples.",
+      "item": [
+        {
+          "name": "Step 1 — Recognize formula (RAID array)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseWww}}/queryrecognizer/query.jsp?appid={{appid}}&mode=Default&i=RAID array",
+              "host": ["{{baseWww}}"],
+              "path": ["queryrecognizer", "query.jsp"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "mode", "value": "Default" },
+                { "key": "i", "value": "RAID array", "description": "Formula to look up. Returns <formula name=...> with <variable>/<value> options." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Step 2a — Calculator, default values (FormulaSelect)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseWww}}/api/v2/query?appid={{appid}}&input=RAID array&assumption=FSelect_**RAIDArray-",
+              "host": ["{{baseWww}}"],
+              "path": ["api", "v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "RAID array" },
+                { "key": "assumption", "value": "FSelect_**RAIDArray-", "description": "FormulaSelect: FSelect_**<FORMULA_NAME>- . Selects which formula to display." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Step 2b — Pulldown + text input (FP + F)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseWww}}/api/v2/query?appid={{appid}}&input=RAID array&assumption=FSelect_**RAIDArray-&assumption=*FP.RAIDArray.RAIDLevel-_RAID6&assumption=*F.RAIDArray.disks-_4&assumption=*F.RAIDArray.size-_500 GB",
+              "host": ["{{baseWww}}"],
+              "path": ["api", "v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "RAID array" },
+                { "key": "assumption", "value": "FSelect_**RAIDArray-", "description": "Select the formula." },
+                { "key": "assumption", "value": "*FP.RAIDArray.RAIDLevel-_RAID6", "description": "Formula Pulldown: *FP.<FORMULA>.<VARIABLE>-_<VALUE> . Sets a menu value." },
+                { "key": "assumption", "value": "*F.RAIDArray.disks-_4", "description": "Formula Text Input: *F.<FORMULA>.<VARIABLE>-_<VALUE> . Sets a fillable field." },
+                { "key": "assumption", "value": "*F.RAIDArray.size-_500 GB", "description": "Another text-input variable." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Step 2c — Solve for a different variable (FormulaSolve)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseWww}}/api/v2/query?appid={{appid}}&input=RAID array&assumption=FSelect_**RAIDArray-&assumption=*FS-_**RAIDArray.size--",
+              "host": ["{{baseWww}}"],
+              "path": ["api", "v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "RAID array" },
+                { "key": "assumption", "value": "FSelect_**RAIDArray-" },
+                { "key": "assumption", "value": "*FS-_**RAIDArray.size--", "description": "FormulaSolve: *FS-_**<FORMULA>.<VARIABLE>-- . Solve for this variable." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Step 2d — Include extra variable (FormulaVariableInclude)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseWww}}/api/v2/query?appid={{appid}}&input=RAID array&assumption=FSelect_**RAIDArray-&assumption=*FVarOpt-_**RAIDArray.spareDisks--",
+              "host": ["{{baseWww}}"],
+              "path": ["api", "v2", "query"],
+              "query": [
+                { "key": "appid", "value": "{{appid}}" },
+                { "key": "input", "value": "RAID array" },
+                { "key": "assumption", "value": "FSelect_**RAIDArray-" },
+                { "key": "assumption", "value": "*FVarOpt-_**RAIDArray.spareDisks--", "description": "FormulaVariableInclude: *FVarOpt-_**<VARIABLE>-- . Adds an optional variable to the form." }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
